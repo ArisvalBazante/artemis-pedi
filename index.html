@@ -3,7 +3,41 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ártemis • Plataforma Integrada</title>
+    <title>Ártemis</title>
+    <script src="config-instancia.js"></script>
+    <script>/*__ARTEMIS_CONFIG_SERVIDOR__*/</script>
+    <script>
+    // Qual site é este: vem de config-instancia.js (publicado) ou do
+    // backend que serviu a página (local/mesma origem). Sem configuração
+    // válida, a página não finge ser nenhum dos dois.
+    (function () {
+      var cfg = window.ARTEMIS_CONFIG || {};
+      var instancia = String(cfg.instancia || '').toLowerCase();
+      if (instancia !== 'silvestre' && instancia !== 'pedi') {
+        document.addEventListener('DOMContentLoaded', function () {
+          document.body.innerHTML = '<main style="font-family:system-ui;padding:32px">'
+            + '<h1>Configuração pendente</h1><p>Defina a instância deste site em '
+            + '<code>config-instancia.js</code> (silvestre ou pedi) e o endereço do '
+            + 'backend dele.</p></main>';
+        });
+        instancia = 'indefinida';
+      }
+      window.ARTEMIS_INSTANCIA = instancia;
+      window.ARTEMIS_NOME = instancia === 'pedi'
+        ? 'PEDI — Parque Estadual Dois Irmãos' : 'Silvestre Ambiental';
+      window.ARTEMIS_API = String(cfg.api || '').replace(/\/+$/, '');
+      // Sessão e cache com nome por instância: os dois sites podem morar
+      // no mesmo domínio (caminhos diferentes) sem compartilhar login.
+      window.chaveArtemis = function (nome) {
+        return 'artemis-' + instancia + '-' + nome;
+      };
+      // Chaves antigas, compartilhadas entre os dois sites, morrem na
+      // primeira carga. Efeito: todo mundo loga de novo uma vez.
+      ['artemistoken', 'artemisuser', 'artemis_user', 'artemisdados',
+       'artemis_dados', 'artemis_prefs', 'artemis_view_prefs']
+        .forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    })();
+    </script>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#14532d">
     
@@ -56,11 +90,11 @@
     <div id="tela-login" class="fixed inset-0 gradient-bg flex items-center justify-center z-50">
         <div class="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl p-10 rounded-3xl shadow-2xl w-full max-w-md border border-white/20">
             <div class="flex justify-center mb-8"><div class="w-24 h-24 bg-white dark:bg-zinc-800 rounded-3xl flex items-center justify-center shadow-inner border border-white/30"><i class="fa-solid fa-dove text-5xl text-primary dark:text-emerald-400"></i></div></div>
-            <h1 class="text-center text-4xl font-bold tracking-tighter text-primary dark:text-emerald-300 mb-2">ÁRTEMIS</h1>
-            <p class="text-center text-zinc-500 dark:text-zinc-400 mb-10">Manejo Inteligente de Fauna</p>
+            <h1 id="login-titulo" class="text-center text-4xl font-bold tracking-tighter text-primary dark:text-emerald-300 mb-2">ÁRTEMIS</h1>
+            <p id="login-subtitulo" class="text-center text-zinc-500 dark:text-zinc-400 mb-10">Manejo Inteligente de Fauna</p>
             <div id="form-login">
-            <input id="login_email" type="email" value="admin@silvestre.com" placeholder="Seu e-mail" class="input-modern w-full p-4 mb-4 rounded-2xl text-base">
-            <input id="login_senha" type="password" value="123456" placeholder="Senha" class="input-modern w-full p-4 mb-8 rounded-2xl text-base">
+            <input id="login_email" type="email" placeholder="Seu e-mail" class="input-modern w-full p-4 mb-4 rounded-2xl text-base">
+            <input id="login_senha" type="password" placeholder="Senha" class="input-modern w-full p-4 mb-8 rounded-2xl text-base">
             <button onclick="fazerLogin()" class="w-full bg-accent hover:bg-accent-hover text-white font-semibold py-4 rounded-2xl transition-all shadow-lg flex items-center justify-center gap-2"><i class="fa-solid fa-right-to-bracket"></i> Entrar no Sistema</button>
             <button type="button" onclick="mostrarRecuperacao()" class="block w-full text-center mt-4 text-sm font-semibold text-primary dark:text-emerald-400 hover:underline transition">Esqueci minha senha</button>
             <div id="login-erro" class="hidden mt-4 font-bold text-center p-4 rounded-2xl text-sm"></div>
@@ -313,13 +347,14 @@
     <div id="toast-container" class="fixed bottom-8 left-8 z-[60] flex flex-col gap-3 pointer-events-none"></div>
 
     <script>
-// Fase 1: rodando local, a API é a mesma origem; publicado no GitHub Pages,
-// aponta para o backend hospedado. O token do login vai em toda chamada.
-const API = location.hostname.endsWith('github.io') ? 'https://artemis-pedi-backend.onrender.com' : '';
-(function(){const fetchOriginal=window.fetch.bind(window);window.fetch=async function(url,opcoes){opcoes=opcoes||{};const ehApi=typeof url==='string'&&(url.startsWith(API+'/')||url.startsWith('/'));if(ehApi){const token=localStorage.getItem('artemistoken');if(token){opcoes.headers=Object.assign({},opcoes.headers,{'Authorization':'Bearer '+token});}}const resposta=await fetchOriginal(url,opcoes);if(ehApi&&typeof url==='string'&&url.endsWith('/login')&&resposta.ok){try{const dados=await resposta.clone().json();if(dados.token)localStorage.setItem('artemistoken',dados.token);}catch(e){}}if(ehApi&&resposta.status===401&&localStorage.getItem('artemistoken')){localStorage.removeItem('artemistoken');localStorage.removeItem('artemisuser');}return resposta;};})();;
+// A API é a do próprio site, definida em config-instancia.js (ou mesma
+// origem, quando o backend serve a página). Nenhum endereço de backend
+// fica embutido aqui. O token do login vai em toda chamada.
+const API = window.ARTEMIS_API || '';
+(function(){const fetchOriginal=window.fetch.bind(window);window.fetch=async function(url,opcoes){opcoes=opcoes||{};const ehApi=typeof url==='string'&&(url.startsWith(API+'/')||url.startsWith('/'));if(ehApi){const token=localStorage.getItem(chaveArtemis('token'));if(token){opcoes.headers=Object.assign({},opcoes.headers,{'Authorization':'Bearer '+token});}}const resposta=await fetchOriginal(url,opcoes);if(ehApi&&typeof url==='string'&&url.endsWith('/login')&&resposta.ok){try{const dados=await resposta.clone().json();if(dados.token)localStorage.setItem(chaveArtemis('token'),dados.token);}catch(e){}}if(ehApi&&resposta.status===401&&localStorage.getItem(chaveArtemis('token'))){localStorage.removeItem(chaveArtemis('token'));localStorage.removeItem(chaveArtemis('user'));}return resposta;};})();;
 let glob = { cli:[], ave:[], est:[], prop:[], pdca:[], vis:[], ag:[], fin:[], cont:[], usu:[] };
 let usuarioLogado = null;
-let configGlobal = { nome_empresa: 'Silvestre Ambiental' };
+let configGlobal = { nome_empresa: window.ARTEMIS_NOME };
 let notificacoes = []; // geradas dos dados reais (ver bloco de acabamento)
 
 const nomesPerfis = { 'admin': 'Desenvolvedor', 'comercial': 'Comercial / Financeiro', 'tecnico': 'Técnico de Manejo' };
@@ -327,8 +362,8 @@ const nomesPerfis = { 'admin': 'Desenvolvedor', 'comercial': 'Comercial / Financ
 let userPrefs = { focus: false, speedDial: true, toasts: true, animacoes: true, altoContraste: false, tabelas: false, autoSave: true };
 let viewModos = { clientes:'grid', aves:'grid', estoque:'grid', propostas:'grid', pdca:'grid', operacao:'grid', agenda:'grid', financeiro:'grid', contratos:'grid', usuarios:'grid' };
 
-function carregarPrefs() { const s = localStorage.getItem('artemis_prefs'); if(s) userPrefs = { ...userPrefs, ...JSON.parse(s) }; aplicarPrefs(); }
-function togglePref(key) { userPrefs[key] = !userPrefs[key]; localStorage.setItem('artemis_prefs', JSON.stringify(userPrefs)); aplicarPrefs(); showToast("Configuração salva!"); }
+function carregarPrefs() { const s = localStorage.getItem(chaveArtemis('prefs')); if(s) userPrefs = { ...userPrefs, ...JSON.parse(s) }; aplicarPrefs(); }
+function togglePref(key) { userPrefs[key] = !userPrefs[key]; localStorage.setItem(chaveArtemis('prefs'), JSON.stringify(userPrefs)); aplicarPrefs(); showToast("Configuração salva!"); }
 function aplicarPrefs() {
     Object.keys(userPrefs).forEach(key => {
         const bg = document.getElementById(`tg-${key}`); const knob = document.getElementById(`tg-${key}-knob`); const on = document.getElementById(`tg-${key}-on`); const off = document.getElementById(`tg-${key}-off`);
@@ -369,7 +404,7 @@ function getInitials(name) {
 
 window.onload = () => { carregarTema(); document.getElementById('tela-login').classList.remove('hidden'); document.getElementById('tela-login').classList.add('flex'); };
 function carregarTema() { if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark'); }
-async function fazerLogin(){const em=document.getElementById('login_email').value.trim();const se=document.getElementById('login_senha').value.trim();const erroBox=document.getElementById('login-erro');erroBox.classList.add('hidden');erroBox.classList.remove('text-red-600','bg-red-50','text-amber-600','bg-amber-50');if(!em||!se){erroBox.innerText='Preencha e-mail e senha.';erroBox.classList.remove('hidden');erroBox.classList.add('text-red-600','bg-red-50');return;}try{showToast('Validando acesso...');const res=await fetch(`${API}/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,senha:se})});const data=await res.json();if(data.ok&&data.usuario){usuarioLogado=data.usuario;localStorage.setItem('artemisuser',JSON.stringify(usuarioLogado));init();showToast(`Bem-vindo, ${usuarioLogado.nome||'usuário'}!`);return;}erroBox.innerText=data.msg||'E-mail ou senha inválidos.';erroBox.classList.remove('hidden');erroBox.classList.add('text-red-600','bg-red-50');}catch(e){erroBox.innerText='Erro de conexão com o servidor.';erroBox.classList.remove('hidden');erroBox.classList.add('text-red-600','bg-red-50');}}
+async function fazerLogin(){const em=document.getElementById('login_email').value.trim();const se=document.getElementById('login_senha').value.trim();const erroBox=document.getElementById('login-erro');erroBox.classList.add('hidden');erroBox.classList.remove('text-red-600','bg-red-50','text-amber-600','bg-amber-50');if(!em||!se){erroBox.innerText='Preencha e-mail e senha.';erroBox.classList.remove('hidden');erroBox.classList.add('text-red-600','bg-red-50');return;}try{showToast('Validando acesso...');const res=await fetch(`${API}/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,senha:se})});const data=await res.json();if(data.ok&&data.usuario&&(data.usuario.instancia||data.usuario.contexto_slug)!==window.ARTEMIS_INSTANCIA){erroBox.innerText='Este acesso é de outro sistema. Confira o endereço.';erroBox.classList.remove('hidden');erroBox.classList.add('text-red-600','bg-red-50');return;}if(data.ok&&data.usuario){usuarioLogado=data.usuario;localStorage.setItem(chaveArtemis('user'),JSON.stringify(usuarioLogado));init();showToast(`Bem-vindo, ${usuarioLogado.nome||'usuário'}!`);return;}erroBox.innerText=data.msg||'E-mail ou senha inválidos.';erroBox.classList.remove('hidden');erroBox.classList.add('text-red-600','bg-red-50');}catch(e){erroBox.innerText='Erro de conexão com o servidor.';erroBox.classList.remove('hidden');erroBox.classList.add('text-red-600','bg-red-50');}}
 function mostrarRecuperacao(){document.getElementById('form-login').classList.add('hidden');document.getElementById('form-recuperacao').classList.remove('hidden');const em=document.getElementById('login_email').value.trim();const campo=document.getElementById('recuperacao_email');if(em&&!campo.value)campo.value=em;const msg=document.getElementById('recuperacao-msg');msg.classList.add('hidden');campo.focus();}
 function voltarLogin(){document.getElementById('form-recuperacao').classList.add('hidden');document.getElementById('form-login').classList.remove('hidden');document.getElementById('login_email').focus();}
 async function enviarRecuperacao(){const campo=document.getElementById('recuperacao_email');const em=campo.value.trim();const msg=document.getElementById('recuperacao-msg');const btn=document.getElementById('btn-enviar-recuperacao');msg.classList.add('hidden');msg.classList.remove('text-red-600','bg-red-50','text-emerald-700','bg-emerald-50');if(!em){msg.innerText='Informe seu e-mail.';msg.classList.remove('hidden');msg.classList.add('text-red-600','bg-red-50');campo.focus();return;}btn.disabled=true;try{await fetch(`${API}/esqueci-senha`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em})});}catch(e){msg.innerText='Erro de conexão com o servidor.';msg.classList.remove('hidden');msg.classList.add('text-red-600','bg-red-50');return;}finally{btn.disabled=false;}msg.innerText='Se o e-mail estiver cadastrado, você receberá um link para redefinir a senha.';msg.classList.remove('hidden');msg.classList.add('text-emerald-700','bg-emerald-50');}
@@ -378,11 +413,11 @@ async function carregarPropostas(){try{const r=await fetch(`${API}/propostas`);c
 function atualizarFotosUI(base64Image){const previewDiv=document.getElementById('perfil-foto-preview');const headerDiv=document.getElementById('iniciais-logado');const tagImg=`<img src="${base64Image}" class="w-full h-full object-cover">`;if(previewDiv)previewDiv.innerHTML=tagImg;if(headerDiv)headerDiv.innerHTML=tagImg;}
 function restaurarIniciaisUI(iniciais){const previewDiv=document.getElementById('perfil-foto-preview');const headerDiv=document.getElementById('iniciais-logado');if(previewDiv)previewDiv.innerHTML=`<i class="fa-solid fa-user"></i>`;if(headerDiv)headerDiv.innerHTML=iniciais;}
 function preencherPerfilUI(){if(!usuarioLogado)return;document.getElementById('nome-logado-header').innerText=formatName(usuarioLogado.nome);document.getElementById('perfil-cargo-header').innerText=nomesPerfis[usuarioLogado.perfil]||'Membro';document.getElementById('perfil-nome-display').innerText=usuarioLogado.nome;document.getElementById('perfil-cargo-display').innerText=nomesPerfis[usuarioLogado.perfil]||'Membro';if(usuarioLogado.foto_base64)atualizarFotosUI(usuarioLogado.foto_base64);else restaurarIniciaisUI(getInitials(usuarioLogado.nome));document.getElementById('meu_nome').value=usuarioLogado.nome||'';document.getElementById('meu_email').value=usuarioLogado.email||'';document.getElementById('meu_cpf').value=usuarioLogado.cpf||'';document.getElementById('meu_wpp').value=usuarioLogado.telefone||'';document.getElementById('p_cep').value=usuarioLogado.cep||'';document.getElementById('p_sangue').value=usuarioLogado.sangue||'';}
-function carregarFotoPerfil(event){const file=event.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){showToast("Arquivo inválido.","erro");return;}const reader=new FileReader();reader.onload=function(e){const base64Image=e.target.result;try{if(usuarioLogado){usuarioLogado.foto_base64=base64Image;localStorage.setItem('artemis_user',JSON.stringify(usuarioLogado));}atualizarFotosUI(base64Image);showToast("Foto atualizada com sucesso!");}catch(err){showToast("A imagem é muito pesada para salvar na memória.","erro");}};reader.readAsDataURL(file);}
-async function salvarPerfil(){if(!usuarioLogado)return;const nome=document.getElementById('meu_nome').value;const cpf=document.getElementById('meu_cpf').value;const tel=document.getElementById('meu_wpp').value;const cep=document.getElementById('p_cep').value;const sangue=document.getElementById('p_sangue').value;const senha1=document.getElementById('p_senha1').value;const senha2=document.getElementById('p_senha2').value;if(senha1!==senha2){showToast("As senhas não coincidem!","erro");return;}showToast("Salvando na nuvem...");try{const res=await fetch(`${API}/usuarios/${usuarioLogado.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome,email:usuarioLogado.email,senha:senha1||null,perfil:usuarioLogado.perfil,cpf,telefone:tel,cep,sangue,foto_base64:usuarioLogado.foto_base64})});const data=await res.json();if(data.ok){usuarioLogado.nome=nome;usuarioLogado.cpf=cpf;usuarioLogado.telefone=tel;usuarioLogado.cep=cep;usuarioLogado.sangue=sangue;localStorage.setItem('artemis_user',JSON.stringify(usuarioLogado));preencherPerfilUI();showToast("Perfil de desenvolvedor salvo com sucesso!");document.getElementById('p_senha1').value='';document.getElementById('p_senha2').value='';}else{showToast("Falha ao salvar no banco de dados.","erro");}}catch(e){showToast("Erro de conexão. Verifique o servidor.","erro");}}
-function salvarMemoria() { localStorage.setItem('artemis_dados', JSON.stringify(glob)); }
+function carregarFotoPerfil(event){const file=event.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){showToast("Arquivo inválido.","erro");return;}const reader=new FileReader();reader.onload=function(e){const base64Image=e.target.result;try{if(usuarioLogado){usuarioLogado.foto_base64=base64Image;localStorage.setItem(chaveArtemis('user'),JSON.stringify(usuarioLogado));}atualizarFotosUI(base64Image);showToast("Foto atualizada com sucesso!");}catch(err){showToast("A imagem é muito pesada para salvar na memória.","erro");}};reader.readAsDataURL(file);}
+async function salvarPerfil(){if(!usuarioLogado)return;const nome=document.getElementById('meu_nome').value;const cpf=document.getElementById('meu_cpf').value;const tel=document.getElementById('meu_wpp').value;const cep=document.getElementById('p_cep').value;const sangue=document.getElementById('p_sangue').value;const senha1=document.getElementById('p_senha1').value;const senha2=document.getElementById('p_senha2').value;if(senha1!==senha2){showToast("As senhas não coincidem!","erro");return;}showToast("Salvando na nuvem...");try{const res=await fetch(`${API}/usuarios/${usuarioLogado.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome,email:usuarioLogado.email,senha:senha1||null,perfil:usuarioLogado.perfil,cpf,telefone:tel,cep,sangue,foto_base64:usuarioLogado.foto_base64})});const data=await res.json();if(data.ok){usuarioLogado.nome=nome;usuarioLogado.cpf=cpf;usuarioLogado.telefone=tel;usuarioLogado.cep=cep;usuarioLogado.sangue=sangue;localStorage.setItem(chaveArtemis('user'),JSON.stringify(usuarioLogado));preencherPerfilUI();showToast("Perfil de desenvolvedor salvo com sucesso!");document.getElementById('p_senha1').value='';document.getElementById('p_senha2').value='';}else{showToast("Falha ao salvar no banco de dados.","erro");}}catch(e){showToast("Erro de conexão. Verifique o servidor.","erro");}}
+function salvarMemoria() { localStorage.setItem(chaveArtemis('dados'), JSON.stringify(glob)); }
 function gerarDadosDemonstracao() { glob = { cli:[], ave:[], est:[], prop:[], pdca:[], vis:[], ag:[], fin:[], cont:[], usu:[] }; glob.cli = [{id: 99, nome_fantasia: "Indústrias Recife S.A.", documento_cpf_cnpj: "12.345.678/0001-99", contato_nome: "João Diretor"}]; glob.ave = [{id: 99, nome: "Hermes", especie: "Gavião Asa-de-Telha", status_clinico: "Apto para Voo", peso_minimo: 680, peso_maximo: 720}]; glob.est = [{id: 99, nome_item: "Luva de Raspa", categoria: "EPI", quantidade: 15, ca_epi: "45678"}]; glob.prop = [{id: 99, cliente: "Indústrias Recife S.A.", tipo_servico: "Manejo de Pombos", valor_mensal: "4500.00", status: "Em Negociação"}]; glob.pdca = [{id: 99, problema: "Retorno constante de pombos na doca", cliente: "Indústrias Recife S.A.", responsavel: "Arisval", prazo: new Date().toISOString(), status: "Pendente"}]; glob.vis = [{id: 99, cliente: "Indústrias Recife S.A.", ave: "Hermes", data_visita: new Date().toISOString(), qtd_interacoes: 12, qtd_capturas: 0, observacoes: "Serviço realizado."}]; glob.ag = [{id: 99, cliente: "Indústrias Recife S.A.", ave: "Hermes", data_agendada: new Date().toISOString().split('T')[0], status: "Pendente"}]; glob.fin = [{id: 99, descricao: "Fatura Mensalidade", cliente: "Indústrias Recife S.A.", valor: "4500.00", tipo: "Receita", status: "Pago"}]; glob.cont = [{id: 99, cliente: "Indústrias Recife S.A.", valor_mensal: "4500.00", frequencia_semanal: 2, data_fim: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString()}]; salvarMemoria(); }
-async function carregarTudo(){try{let dadosSalvos=localStorage.getItem('artemisdados');if(dadosSalvos){glob=JSON.parse(dadosSalvos);}else{glob={cli:[],ave:[],est:[],prop:[],pdca:[],vis:[],ag:[],fin:[],cont:[],usu:[]};}}catch(e){glob={cli:[],ave:[],est:[],prop:[],pdca:[],vis:[],ag:[],fin:[],cont:[],usu:[]};}rendCli();rendAve();rendEst();rendProp();rendPDCA();rendVis();rendAg();rendFin();rendCont();popCli();popAve();updDash();await carregarAves();await carregarProntuarios();}
+async function carregarTudo(){try{let dadosSalvos=localStorage.getItem(chaveArtemis('dados'));if(dadosSalvos){glob=JSON.parse(dadosSalvos);}else{glob={cli:[],ave:[],est:[],prop:[],pdca:[],vis:[],ag:[],fin:[],cont:[],usu:[]};}}catch(e){glob={cli:[],ave:[],est:[],prop:[],pdca:[],vis:[],ag:[],fin:[],cont:[],usu:[]};}rendCli();rendAve();rendEst();rendProp();rendPDCA();rendVis();rendAg();rendFin();rendCont();popCli();popAve();updDash();await carregarAves();await carregarProntuarios();}
 function renderNotificacoes() { const list = document.getElementById('notif-list'); const empty = document.getElementById('notif-empty'); const badge = document.getElementById('notif-badge'); list.innerHTML = ''; if(notificacoes.length === 0) { list.classList.add('hidden'); empty.classList.remove('hidden'); badge.classList.add('scale-0'); } else { list.classList.remove('hidden'); empty.classList.add('hidden'); badge.innerText = notificacoes.length; badge.classList.remove('scale-0'); notificacoes.forEach(n => { list.innerHTML += `<div class="p-4 border-b border-zinc-100 dark:border-zinc-700 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition cursor-pointer"><i class="fa-solid fa-circle-exclamation text-amber-500 mr-2"></i> ${n.texto}</div>`; }); } }
 function toggleNotif() { document.getElementById('notif-dropdown').classList.toggle('hidden'); }
 function limparNotificacoes() { notificacoes = []; renderNotificacoes(); document.getElementById('notif-dropdown').classList.add('hidden'); showToast("Todos os alertas foram lidos!"); }
@@ -488,7 +523,7 @@ async function deletarItem(tipo,id){if(tipo==='clientes'||tipo==='cli'){if(!conf
 <script>
 async function salvarAgendamento(){const cli=getSelectText('ag_cli');const ave=getSelectText('ag_ave');const data=document.getElementById('ag_data').value;if(!data){showToast("Defina a data!","erro");return;}showToast("Agendando na nuvem...");const p={cliente:cli==='-- Cliente --'?'Não informado':cli,ave:ave==='-- Selecione o Paciente --'?'Não informada':ave,data_agendada:data,status:'Pendente'};try{const r=await fetch(`${API}/agenda`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});const j=await r.json();if(j.ok){showToast("Missão Agendada!");if(!glob.ag)glob.ag=[];glob.ag.push(j.agendamento);rendAg();if(typeof updDash==='function')updDash();}else{showToast(j.msg,"erro");}}catch(e){showToast("Erro de conexão","erro");}}
 async function carregarAgenda(){try{const r=await fetch(`${API}/agenda`);const j=await r.json();if(j.ok){glob.ag=j.agenda||[];rendAg();}}catch(e){console.error(e);}}
-function mudarView(aba,modo){window.viewModos=window.viewModos||{};window.viewModos[aba]=modo;localStorage.setItem('artemis_view_prefs',JSON.stringify(window.viewModos));const mapa={'propostas':'rendProp','clientes':'rendCli','aves':'rendAve','visitas':'rendVis','contratos':'rendCont','estoque':'rendEst','pdca':'rendPDCA','agenda':'rendAg','financeiro':'rendFin'};if(mapa[aba]&&typeof window[mapa[aba]]==='function')window[mapa[aba]]();}
+function mudarView(aba,modo){window.viewModos=window.viewModos||{};window.viewModos[aba]=modo;localStorage.setItem(chaveArtemis('view-prefs'),JSON.stringify(window.viewModos));const mapa={'propostas':'rendProp','clientes':'rendCli','aves':'rendAve','visitas':'rendVis','contratos':'rendCont','estoque':'rendEst','pdca':'rendPDCA','agenda':'rendAg','financeiro':'rendFin'};if(mapa[aba]&&typeof window[mapa[aba]]==='function')window[mapa[aba]]();}
 function rendAg(){const c=document.getElementById('lista-agenda');if(!c)return;let l=glob.ag||[];const f=(window.filtrosTexto?.agenda||'');if(f)l=l.filter(x=>(x.cliente||x.ave||'').toLowerCase().includes(f));const topo=c.previousElementSibling;if(topo&&!document.getElementById('busca-agenda')){const wrap=topo.querySelector('.flex.items-center.gap-2');if(wrap){wrap.insertAdjacentHTML('afterbegin',`<div class="relative hidden sm:block mr-2" id="busca-agenda"><i class="fa-solid fa-search absolute left-3 top-3 text-zinc-400"></i><input type="text" onkeyup="filtrarLista('agenda', this.value)" placeholder="Filtrar missões..." class="pl-9 pr-4 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:border-primary"></div>`);}}if(l.length===0){c.className='';c.innerHTML='<div class="p-12 text-center text-zinc-500 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-3xl"><i class="fa-regular fa-calendar-xmark text-4xl mb-4 opacity-20"></i><p>Nenhuma missão agendada.</p></div>';return;}const modoAtual=window.viewModos?.agenda||'list';if(modoAtual==='calendar'){c.className='bg-white dark:bg-zinc-900 p-6 rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-sm';const hj=new Date();const y=hj.getFullYear(),m=hj.getMonth();const prim=new Date(y,m,1).getDay();const dias=new Date(y,m+1,0).getDate();let html=`<div class="flex justify-between items-center mb-6"><h4 class="font-black text-xl text-zinc-800 dark:text-white capitalize">${hj.toLocaleString('pt-BR',{month:'long',year:'numeric'})}</h4></div><div class="grid grid-cols-7 gap-2 text-center mb-2 font-bold text-zinc-400 text-xs uppercase tracking-wider"><div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div></div><div class="grid grid-cols-7 gap-2">`;for(let i=0;i<prim;i++)html+='<div class="p-2 opacity-30 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl"></div>';for(let d=1;d<=dias;d++){const dataStr=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const evs=l.filter(x=>x.data_agendada&&x.data_agendada.startsWith(dataStr));const isHoje=d===hj.getDate()?'border-2 border-primary bg-emerald-50/30 dark:bg-emerald-900/10':'border border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-800/30';const numColor=d===hj.getDate()?'text-primary font-black':'text-zinc-500 font-bold';let evHtml=evs.map(ev=>`<div onclick="editarAgenda(${ev.id})" class="mt-1 p-1.5 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-[9px] font-bold rounded cursor-pointer hover:bg-blue-200 transition-colors leading-tight shadow-sm" title="${ev.cliente}"><i class="fa-solid fa-location-dot mr-1"></i>${ev.cliente}</div>`).join('');const btnPdf=evs.length>0?`<button onclick="gerarPdfAgendaDia('${dataStr}')" class="text-zinc-400 hover:text-emerald-500 transition-colors" title="Imprimir Rota do Dia"><i class="fa-solid fa-file-pdf"></i></button>`:'';const btnEdit=evs.length>0?`<button onclick="editarAgendaDia('${dataStr}')" class="text-zinc-400 hover:text-blue-500 transition-colors" title="Gerenciar Dia"><i class="fa-solid fa-pen"></i></button>`:'';const btnDel=evs.length>0?`<button onclick="deletarAgendaDia('${dataStr}')" class="text-zinc-400 hover:text-red-500 transition-colors" title="Excluir Missões do Dia"><i class="fa-solid fa-trash-can"></i></button>`:'';html+=`<div class="p-2 min-h-[90px] rounded-xl ${isHoje} transition-all hover:border-primary/50 flex flex-col"><div class="flex justify-between items-center mb-1"><span class="text-xs ${numColor}">${d}</span><div class="flex gap-1.5">${btnEdit}${btnPdf}${btnDel}</div></div><div class="flex-1 flex flex-col gap-1 overflow-y-auto">${evHtml}</div></div>`;}html+='</div>';c.innerHTML=html;}else{c.className=modoAtual==='list'?'flex flex-col gap-3':'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6';c.innerHTML=l.map(p=>modoAtual==='list'?`<div class="bg-white dark:bg-zinc-900 p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm flex justify-between items-center gap-4"><div class="flex-1 flex items-center gap-4"><span class="w-24 text-[10px] text-center uppercase font-bold text-blue-600 bg-blue-50 dark:bg-blue-900/20 py-1 rounded-md">${p.status||'Pendente'}</span><div><h4 class="font-bold text-sm text-zinc-800 dark:text-white">${p.cliente||'Missão'}</h4><p class="text-xs text-zinc-500"><i class="fa-solid fa-crow text-[10px]"></i> ${p.ave||'N/A'}</p></div></div><div class="font-black text-zinc-900 dark:text-zinc-100 w-32 text-right">${p.data_agendada?p.data_agendada.split('T')[0]:''}</div><div class="flex gap-1"><button onclick="editarAgenda(${p.id})" class="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30"><i class="fa-solid fa-pen"></i></button><button onclick="gerarPdfAgenda(${p.id})" class="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30"><i class="fa-solid fa-file-pdf"></i></button><button onclick="deletarItem('agenda',${p.id})" class="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30"><i class="fa-solid fa-trash-can"></i></button></div></div>`:`<div class="bg-white dark:bg-zinc-900 p-6 rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 card group"><div class="flex justify-between items-start mb-4"><div><span class="text-[10px] uppercase tracking-wider font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded-lg">${p.status||'Pendente'}</span><h4 class="font-bold text-zinc-800 dark:text-white mt-2 group-hover:text-primary transition-colors">${p.cliente||'Missão'}</h4><p class="text-xs text-zinc-500 flex items-center gap-1"><i class="fa-solid fa-crow text-[10px]"></i> ${p.ave||'N/A'}</p></div><div class="flex gap-1"><button onclick="editarAgenda(${p.id})" class="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30" title="Editar"><i class="fa-solid fa-pen"></i></button><button onclick="gerarPdfAgenda(${p.id})" class="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30" title="Ordem de Serviço (PDF)"><i class="fa-solid fa-file-pdf"></i></button><button onclick="deletarItem('agenda',${p.id})" class="w-8 h-8 flex items-center justify-center rounded-full text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30" title="Excluir"><i class="fa-solid fa-trash-can"></i></button></div></div><div class="flex justify-between items-center pt-4 border-t border-zinc-100 dark:border-zinc-800"><div class="flex flex-col"><span class="text-[10px] text-zinc-400 uppercase font-bold tracking-tighter">Data Agendada</span><span class="font-black text-zinc-900 dark:text-zinc-100 text-lg">${p.data_agendada?p.data_agendada.split('T')[0]:''}</span></div></div></div>`).join('');}}
 async function deletarAgendaDia(dataStr){const evs=(glob.ag||[]).filter(x=>x.data_agendada&&x.data_agendada.startsWith(dataStr));if(evs.length===0)return;if(!confirm(`Atenção: Você vai EXCLUIR TODAS AS ${evs.length} MISSÕES do dia ${dataStr.split('-').reverse().join('/')}. Tem certeza?`))return;showToast("Limpando dia na nuvem...");for(let ev of evs){try{await fetch(`${API}/agenda/${ev.id}`,{method:'DELETE'});}catch(e){}}await carregarAgenda();showToast("Dia limpo com sucesso!");}
 async function editarAgendaDia(dataStr){const evs=(glob.ag||[]).filter(x=>x.data_agendada&&x.data_agendada.startsWith(dataStr));if(evs.length===0)return;const novaData=prompt(`REMARCAR ${evs.length} MISSÕES\nO dia atual é ${dataStr}.\nPara qual data você quer mover todas essas missões?\n(Digite no formato AAAA-MM-DD):`,dataStr);if(!novaData||novaData===dataStr)return;showToast("Reagendando na nuvem...");for(let ev of evs){const p={cliente:ev.cliente,ave:ev.ave,data_agendada:novaData,status:ev.status};try{await fetch(`${API}/agenda/${ev.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});}catch(e){}}await carregarAgenda();showToast("Missões reagendadas em lote!");}
@@ -526,7 +561,7 @@ function editarEstoque(id){const c=glob.est.find(x=>x.id===id);if(!c)return;docu
 function fecharModalEditarEstoque(){const m=document.getElementById('modal-editar-estoque');m.classList.add('opacity-0');m.querySelector('div').classList.add('scale-95');setTimeout(()=>{m.classList.add('hidden');m.classList.remove('flex');},300);}
 async function salvarEdicaoEstoque(){showToast("Atualizando item...");const id=document.getElementById('eest_id').value;const p={item:document.getElementById('eest_nome').value,categoria:document.getElementById('eest_cat').value,quantidade:document.getElementById('eest_qtd').value,numero_ca:document.getElementById('eest_ca').value,validade:document.getElementById('eest_val').value||null,status:document.getElementById('eest_status').value};try{const r=await fetch(`${API}/estoque/${id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});const j=await r.json();if(j.ok){showToast("Estoque atualizado!");fecharModalEditarEstoque();await carregarEstoque();}else{showToast("Erro do Servidor: "+j.msg,"erro");}}catch(e){showToast("Erro de ligação com a Nuvem","erro");}}
 async function gerarPdfEstoque(id){const{jsPDF}=window.jspdf;const doc=new jsPDF();const p=glob.est.find(x=>x.id===id);if(!p)return;const isEPI=p.categoria==='EPI';const c1=isEPI?[180,83,9]:[67,56,202];doc.setFont("helvetica","bold");doc.setFontSize(22);doc.setTextColor(...c1);doc.text(isEPI?"FICHA DE ENTREGA DE EPI":"FICHA DE CONTROLE DE ESTOQUE",105,20,{align:"center"});doc.setFontSize(10);doc.setTextColor(150);doc.text("SISTEMA ÁRTEMIS - SEGURANÇA E OPERAÇÃO",105,28,{align:"center"});doc.setDrawColor(...c1);doc.line(20,35,190,35);doc.autoTable({startY:40,head:[['Campo','Detalhe']],body:[['Item / Descrição',p.item||'N/A'],['Categoria',p.categoria||'N/A'],['Quantidade em Estoque',`${p.quantidade||0} unidades`],['Status Operacional',p.status||'Ativo'],['Número do CA (EPI)',p.numero_ca||'N/A'],['Validade',p.validade?new Date(p.validade).toLocaleDateString('pt-BR'):'N/A']],theme:'striped',headStyles:{fillColor:c1},margin:{left:20,right:20}});if(isEPI){doc.setFontSize(10);doc.setTextColor(50);doc.text("Declaro ter recebido o EPI acima descrito, comprometendo-me a usá-lo",20,130);doc.text("apenas para a finalidade a que se destina, bem como mantê-lo em bom estado.",20,135);doc.line(50,160,160,160);doc.text("Assinatura do Colaborador",105,165,{align:"center"});}const pgc=doc.internal.getNumberOfPages();doc.setFontSize(8);doc.setTextColor(150);doc.text(`Documento gerado em: ${new Date().toLocaleDateString('pt-BR')}`,20,285);doc.text(`Página ${pgc}`,190,285,{align:"right"});window.open(doc.output('bloburl'),'_blank');showToast("PDF Gerado com sucesso!");}
-async function init(){document.getElementById('tela-login').classList.add('hidden');document.getElementById('tela-login').classList.remove('flex');document.getElementById('sistema-principal').classList.remove('hidden');document.getElementById('sistema-principal').classList.add('flex');document.querySelectorAll('.aba-menu').forEach(a=>{a.style.display=a.classList.contains(usuarioLogado.perfil)?'flex':'none';});preencherPerfilUI();renderNotificacoes();carregarPrefs();showTab(usuarioLogado.perfil==='tecnico'?'tab-operacao':'tab-dashboard');try{let d=localStorage.getItem('artemisdados');if(d)glob=JSON.parse(d);const prefs=localStorage.getItem('artemis_view_prefs');if(prefs)window.viewModos=JSON.parse(prefs);}catch(e){window.viewModos={agenda:'list'};}Object.keys(window.viewModos).forEach(k=>mudarView(k,window.viewModos[k]));showToast("Sincronizando com a nuvem...");await carregarClientes();await carregarAves();await carregarProntuarios();await carregarVisitas();await carregarPropostas();await carregarContratos();await carregarFinanceiro();await carregarAgenda();await carregarPDCA();await carregarEstoque();if(typeof updDash==='function')updDash();if(usuarioLogado&&usuarioLogado.perfil==='tecnico'){document.querySelectorAll('.admin-only').forEach(el=>el.classList.add('hidden'));document.getElementById('msg-vet').classList.remove('hidden');}}
+async function init(){document.getElementById('tela-login').classList.add('hidden');document.getElementById('tela-login').classList.remove('flex');document.getElementById('sistema-principal').classList.remove('hidden');document.getElementById('sistema-principal').classList.add('flex');document.querySelectorAll('.aba-menu').forEach(a=>{a.style.display=a.classList.contains(usuarioLogado.perfil)?'flex':'none';});preencherPerfilUI();renderNotificacoes();carregarPrefs();showTab(usuarioLogado.perfil==='tecnico'?'tab-operacao':'tab-dashboard');try{let d=localStorage.getItem(chaveArtemis('dados'));if(d)glob=JSON.parse(d);const prefs=localStorage.getItem(chaveArtemis('view-prefs'));if(prefs)window.viewModos=JSON.parse(prefs);}catch(e){window.viewModos={agenda:'list'};}Object.keys(window.viewModos).forEach(k=>mudarView(k,window.viewModos[k]));showToast("Sincronizando com a nuvem...");await carregarClientes();await carregarAves();await carregarProntuarios();await carregarVisitas();await carregarPropostas();await carregarContratos();await carregarFinanceiro();await carregarAgenda();await carregarPDCA();await carregarEstoque();if(typeof updDash==='function')updDash();if(usuarioLogado&&usuarioLogado.perfil==='tecnico'){document.querySelectorAll('.admin-only').forEach(el=>el.classList.add('hidden'));document.getElementById('msg-vet').classList.remove('hidden');}}
 </script>
 <script>
 async function carregarRetiradas(){try{const r=await fetch(`${API}/retiradas`);const j=await r.json();if(j.ok){glob.ret=j.retiradas||[];rendRetiradas();if(typeof atualizarCardsAlmoxarifado==='function')atualizarCardsAlmoxarifado();}}catch(e){console.error(e);}}
@@ -537,7 +572,7 @@ async function carregarEstoque(){try{const r=await fetch(`${API}/estoque`);const
 async function salvarRetirada(){const sel=document.getElementById('ret_item_id');const itemId=sel.value;if(!itemId){showToast("Selecione um item!","erro");return;}const opt=sel.options[sel.selectedIndex];const nomeItem=opt.getAttribute('data-nome');const catItem=opt.getAttribute('data-cat');const qtd=parseInt(document.getElementById('ret_qtd').value);const colab=document.getElementById('ret_colab').value;const motivo=document.getElementById('ret_motivo').value;if(!qtd||qtd<=0||!colab||!motivo){showToast("Preencha todos os campos!","erro");return;}const itemEst=glob.est.find(x=>x.id==itemId);if(itemEst&&qtd>itemEst.quantidade){showToast(`Estoque insuficiente! Só restam ${itemEst.quantidade} unidades.`,"erro");return;}showToast("Registrando e baixando estoque...");const p={item_id:itemId,nome_item:nomeItem,categoria:catItem,quantidade:qtd,colaborador:colab,motivo:motivo};try{const r=await fetch(`${API}/retiradas`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});const j=await r.json();if(j.ok){showToast("Retirada salva e estoque atualizado!");if(!glob.ret)glob.ret=[];glob.ret.unshift(j.retirada);if(itemEst)itemEst.quantidade-=qtd;rendRetiradas();if(typeof rendEst==='function')rendEst();preencherSelectRetiradas();document.getElementById('ret_qtd').value='';document.getElementById('ret_colab').value='';document.getElementById('ret_motivo').value='';gerarPdfRetiradaFinal(j.retirada,itemEst);}else{showToast("Erro: "+j.msg,"erro");}}catch(e){showToast("Erro de conexão","erro");}}
 function gerarPdfRetiradaFinal(ret,itemEst){const{jsPDF}=window.jspdf;const doc=new jsPDF();const isEPI=ret.categoria==='EPI';const c1=isEPI?[180,83,9]:[22,163,74];const titulo=isEPI?"TERMO DE RESPONSABILIDADE E ENTREGA DE EPI":"COMPROVANTE DE RETIRADA DE MATERIAL";doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...c1);doc.text(titulo,105,20,{align:"center"});doc.setFontSize(10);doc.setTextColor(150);doc.text("SISTEMA ÁRTEMIS - CONTROLE DE ALMOXARIFADO",105,28,{align:"center"});doc.setDrawColor(...c1);doc.line(20,35,190,35);doc.autoTable({startY:45,head:[['Campo','Registro de Operação']],body:[['Colaborador / Requisitante',ret.colaborador],['Material Retirado',ret.nome_item],['Quantidade',`${ret.quantidade} unidade(s)`],['Data e Hora da Retirada',ret.data_retirada?new Date(ret.data_retirada).toLocaleDateString('pt-BR')+' às '+new Date(ret.data_retirada).toLocaleTimeString('pt-BR'):new Date().toLocaleDateString('pt-BR')+' às '+new Date().toLocaleTimeString('pt-BR')],['Motivo / Missão',ret.motivo],['Número do CA (EPI)',itemEst&&itemEst.numero_ca?itemEst.numero_ca:'N/A']],theme:'striped',headStyles:{fillColor:c1},margin:{left:20,right:20}});doc.setFontSize(10);doc.setTextColor(50);if(isEPI){doc.text("Declaro ter recebido o(s) equipamento(s) acima descrito(s) de forma gratuita, comprometendo-me a",20,135);doc.text("utilizá-lo(s) exclusivamente no exercício das minhas funções, bem como mantê-lo(s) em perfeito",20,140);doc.text("estado de conservação, sob pena de responsabilização conforme a legislação vigente.",20,145);}else{doc.text("Declaro ter retirado o material acima especificado para uso exclusivo nas atividades da empresa.",20,135);}doc.line(40,190,170,190);doc.text(`Assinatura: ${ret.colaborador}`,105,195,{align:"center"});window.open(doc.output('bloburl'),'_blank');}
 async function deletarItem(tipo,id){if(tipo==='clientes'||tipo==='cli'){if(!confirm('Deseja excluir este cliente?'))return;try{const r=await fetch(`${API}/clientes/${id}`,{method:'DELETE'});const j=await r.json();if(j.ok){showToast('Cliente excluído!');await carregarClientes();}else{showToast('Erro','erro');}}catch(e){showToast('Erro','erro');}}else if(tipo==='aves'||tipo==='ave'){if(!confirm('Deseja excluir esta ave?'))return;try{const r=await fetch(`${API}/animais/${id}`,{method:'DELETE'});const j=await r.json();if(j.ok){showToast('Ave excluída!');await carregarAves();}else{showToast('Erro','erro');}}catch(e){showToast('Erro','erro');}}else if(tipo==='propostas'||tipo==='prop'){if(!confirm('Deseja excluir esta proposta?'))return;try{const r=await fetch(`${API}/propostas/${id}`,{method:'DELETE'});const j=await r.json();if(j.ok){showToast('Proposta excluída!');await carregarPropostas();}else{showToast('Erro','erro');}}catch(e){showToast('Erro','erro');}}else if(tipo==='contratos'||tipo==='cont'){if(!confirm('Deseja excluir este contrato?'))return;try{const r=await fetch(`${API}/contratos/${id}`,{method:'DELETE'});const j=await r.json();if(j.ok){showToast('Contrato excluído!');await carregarContratos();}else{showToast('Erro','erro');}}catch(e){showToast('Erro','erro');}}else if(tipo==='financeiro'||tipo==='fin'){if(!confirm('Deseja excluir este lançamento?'))return;try{const r=await fetch(`${API}/financeiro/${id}`,{method:'DELETE'});const j=await r.json();if(j.ok){showToast('Lançamento excluído!');await carregarFinanceiro();}else{showToast('Erro','erro');}}catch(e){showToast('Erro','erro');}}else if(tipo==='agenda'||tipo==='ag'){if(!confirm('Deseja cancelar esta missão?'))return;try{const r=await fetch(`${API}/agenda/${id}`,{method:'DELETE'});const j=await r.json();if(j.ok){showToast('Missão cancelada!');await carregarAgenda();}else{showToast('Erro','erro');}}catch(e){showToast('Erro','erro');}}else if(tipo==='pdca'){if(!confirm('Deseja excluir este plano de ação?'))return;try{const r=await fetch(`${API}/pdca/${id}`,{method:'DELETE'});const j=await r.json();if(j.ok){showToast('Plano excluído!');await carregarPDCA();}else{showToast('Erro','erro');}}catch(e){showToast('Erro','erro');}}else if(tipo==='estoque'||tipo==='est'){if(!confirm('Deseja excluir este item do estoque?'))return;try{const r=await fetch(`${API}/estoque/${id}`,{method:'DELETE'});const j=await r.json();if(j.ok){showToast('Item excluído!');await carregarEstoque();}else{showToast('Erro','erro');}}catch(e){showToast('Erro','erro');}}else if(tipo==='retiradas'||tipo==='ret'){if(!confirm('Deseja cancelar esta retirada? O material voltará para o estoque.'))return;try{const r=await fetch(`${API}/retiradas/${id}`,{method:'DELETE'});const j=await r.json();if(j.ok){showToast('Estornado! Estoque devolvido.');await carregarRetiradas();await carregarEstoque();}else{showToast('Erro','erro');}}catch(e){showToast('Erro','erro');}}else{let k=tipo;if(tipo==='visitas'||tipo==='operacao')k='vis';glob[k]=(glob[k]||[]).filter(x=>x.id!==id);if(typeof salvarMemoria==='function')salvarMemoria();if(tipo==='visitas'&&typeof rendVis==='function')rendVis();showToast('Removido localmente!','info');}}
-async function init(){document.getElementById('tela-login').classList.add('hidden');document.getElementById('tela-login').classList.remove('flex');document.getElementById('sistema-principal').classList.remove('hidden');document.getElementById('sistema-principal').classList.add('flex');document.querySelectorAll('.aba-menu').forEach(a=>{a.style.display=a.classList.contains(usuarioLogado.perfil)?'flex':'none';});preencherPerfilUI();renderNotificacoes();carregarPrefs();showTab(usuarioLogado.perfil==='tecnico'?'tab-operacao':'tab-dashboard');try{let d=localStorage.getItem('artemisdados');if(d)glob=JSON.parse(d);const prefs=localStorage.getItem('artemis_view_prefs');if(prefs)window.viewModos=JSON.parse(prefs);}catch(e){window.viewModos={agenda:'list'};}Object.keys(window.viewModos).forEach(k=>mudarView(k,window.viewModos[k]));showToast("Sincronizando com a nuvem...");await carregarClientes();await carregarAves();await carregarProntuarios();await carregarVisitas();await carregarPropostas();await carregarContratos();await carregarFinanceiro();await carregarAgenda();await carregarPDCA();await carregarEstoque();await carregarRetiradas();if(typeof updDash==='function')updDash();if(usuarioLogado&&usuarioLogado.perfil==='tecnico'){document.querySelectorAll('.admin-only').forEach(el=>el.classList.add('hidden'));document.getElementById('msg-vet').classList.remove('hidden');}}
+async function init(){document.getElementById('tela-login').classList.add('hidden');document.getElementById('tela-login').classList.remove('flex');document.getElementById('sistema-principal').classList.remove('hidden');document.getElementById('sistema-principal').classList.add('flex');document.querySelectorAll('.aba-menu').forEach(a=>{a.style.display=a.classList.contains(usuarioLogado.perfil)?'flex':'none';});preencherPerfilUI();renderNotificacoes();carregarPrefs();showTab(usuarioLogado.perfil==='tecnico'?'tab-operacao':'tab-dashboard');try{let d=localStorage.getItem(chaveArtemis('dados'));if(d)glob=JSON.parse(d);const prefs=localStorage.getItem(chaveArtemis('view-prefs'));if(prefs)window.viewModos=JSON.parse(prefs);}catch(e){window.viewModos={agenda:'list'};}Object.keys(window.viewModos).forEach(k=>mudarView(k,window.viewModos[k]));showToast("Sincronizando com a nuvem...");await carregarClientes();await carregarAves();await carregarProntuarios();await carregarVisitas();await carregarPropostas();await carregarContratos();await carregarFinanceiro();await carregarAgenda();await carregarPDCA();await carregarEstoque();await carregarRetiradas();if(typeof updDash==='function')updDash();if(usuarioLogado&&usuarioLogado.perfil==='tecnico'){document.querySelectorAll('.admin-only').forEach(el=>el.classList.add('hidden'));document.getElementById('msg-vet').classList.remove('hidden');}}
 </script>
 <script>
 async function salvarRetirada(){const sel=document.getElementById('ret_item_id');const itemId=sel.value;if(!itemId){showToast("Selecione um item!","erro");return;}const opt=sel.options[sel.selectedIndex];const nomeItem=opt.getAttribute('data-nome');const catItem=opt.getAttribute('data-cat');const qtd=parseInt(document.getElementById('ret_qtd').value);const colab=document.getElementById('ret_colab').value;const motivo=document.getElementById('ret_motivo').value;if(!qtd||qtd<=0||!colab||!motivo){showToast("Preencha todos os campos e retire pelo menos 1 unidade!","erro");return;}const itemEst=glob.est.find(x=>x.id==itemId);if(itemEst&&qtd>itemEst.quantidade){showToast(`Estoque insuficiente! Só restam ${itemEst.quantidade} unidades.`,"erro");return;}showToast("Registrando e baixando estoque...");const p={item_id:itemId,nome_item:nomeItem,categoria:catItem,quantidade:qtd,colaborador:colab,motivo:motivo};try{const r=await fetch(`${API}/retiradas`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});const j=await r.json();if(j.ok){showToast("Retirada salva e estoque atualizado!");if(!glob.ret)glob.ret=[];glob.ret.unshift(j.retirada);if(itemEst)itemEst.quantidade-=qtd;rendRetiradas();if(typeof rendEst==='function')rendEst();preencherSelectRetiradas();document.getElementById('ret_qtd').value='0';document.getElementById('ret_colab').value='';document.getElementById('ret_motivo').value='';gerarPdfRetiradaFinal(j.retirada,itemEst);}else{showToast("Erro: "+j.msg,"erro");}}catch(e){showToast("Erro de conexão","erro");}}
@@ -720,7 +755,7 @@ function mudarQtdRetirada(delta){const sel=document.getElementById('ret_item_id'
     const { ok, j } = await api('/empresa');
     if (!ok || !j.empresa) return;
     const e = j.empresa;
-    configGlobal = { nome_empresa: e.nome || 'Silvestre Ambiental', ...e };
+    configGlobal = { nome_empresa: e.nome || window.ARTEMIS_NOME, ...e };
     logoEmpresaBase64 = e.logo_base64 || null;
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
     set('cfg_nome', e.nome); set('cfg_cnpj', e.documento); set('cfg_end', e.endereco);
@@ -1238,7 +1273,7 @@ function mudarQtdRetirada(delta){const sel=document.getElementById('ret_item_id'
     doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(22, 163, 74);
     doc.text('RECEITUÁRIO', 105, 24, { align: 'center' });
     doc.setFontSize(10); doc.setTextColor(100);
-    doc.text(`${configGlobal.nome_empresa || 'Silvestre Ambiental'} — Plataforma Ártemis`, 105, 31, { align: 'center' });
+    doc.text(`${configGlobal.nome_empresa || window.ARTEMIS_NOME} — Plataforma Ártemis`, 105, 31, { align: 'center' });
     doc.setTextColor(50); doc.setFontSize(12);
     doc.text(`Paciente: ${aveNome}`, 20, 48);
     doc.text(`Data: ${data}`, 20, 56);
@@ -1501,7 +1536,13 @@ function mudarQtdRetirada(delta){const sel=document.getElementById('ret_item_id'
     admin: 'ADM', tecnico: 'Falcoeiro', comercial: 'Supervisão',
   });
 
-  const ABAS_POR_PERFIL = {
+  const ABAS_POR_PERFIL = window.ARTEMIS_INSTANCIA === 'pedi' ? {
+    adm: ['tab-dashboard', 'tab-plantel', 'tab-plantao', 'tab-importador',
+      'tab-usuarios', 'tab-config', 'tab-perfil'],
+    supervisao: ['tab-plantel', 'tab-plantao', 'tab-perfil'],
+    operacional: ['tab-plantel', 'tab-plantao', 'tab-perfil'],
+    veterinaria: ['tab-plantel', 'tab-plantao', 'tab-perfil'],
+  } : {
     adm: ['tab-dashboard', 'tab-operacao', 'tab-agenda', 'tab-pdca', 'tab-propostas',
       'tab-clientes', 'tab-contratos', 'tab-financeiro', 'tab-plantel', 'tab-estoque',
       'tab-cliente', 'tab-usuarios', 'tab-config', 'tab-perfil'],
@@ -1517,6 +1558,8 @@ function mudarQtdRetirada(delta){const sel=document.getElementById('ret_item_id'
     'btn-tab-propostas': 'adm', 'btn-tab-clientes': 'adm', 'btn-tab-contratos': 'adm',
     'btn-tab-financeiro': 'adm', 'btn-tab-plantel': 'adm falcoeiro veterinaria',
     'btn-tab-estoque': 'adm supervisao', 'btn-tab-usuarios': 'adm', 'btn-tab-config': 'adm',
+    ...(window.ARTEMIS_INSTANCIA === 'pedi'
+      ? { 'btn-tab-plantel': 'adm supervisao operacional veterinaria' } : {}),
   };
 
   function injetarCliente() {
@@ -2182,17 +2225,17 @@ function mudarQtdRetirada(delta){const sel=document.getElementById('ret_item_id'
 
   // ---------- Entrada por perfil, sem carregar módulos proibidos ----------
   function injetarTudoGrupo() {
-    injetarCliente();
+    if (window.ARTEMIS_INSTANCIA === 'silvestre') injetarCliente();
     aplicarMenuPerfis();
     injetarUsuariosGrupo();
     injetarPlantelGrupo();
-    injetarRelatoriosOperacao();
+    if (window.ARTEMIS_INSTANCIA === 'silvestre') injetarRelatoriosOperacao();
     atualizarSeletorRelatorio();
     ['consulta_ave_id', 'historico_ave_id', 'protocolo_ave_id'].forEach(opcoesAves);
   }
   const showTabGrupoOriginal = window.showTab;
   window.showTab = function (id) {
-    const permitidas = ABAS_POR_PERFIL[perfil()] || ['tab-operacao', 'tab-perfil'];
+    const permitidas = ABAS_POR_PERFIL[perfil()] || ['tab-perfil'];
     const destino = permitidas.includes(id) ? id : permitidas[0];
     showTabGrupoOriginal(destino);
     injetarTudoGrupo();
@@ -2216,25 +2259,30 @@ function mudarQtdRetirada(delta){const sel=document.getElementById('ret_item_id'
     aplicarMenuPerfis();
     preencherPerfilUI();
     carregarPrefs();
-    const inicial = { adm: 'tab-dashboard', supervisao: 'tab-operacao', operacional: 'tab-operacao',
-      falcoeiro: 'tab-operacao', veterinaria: 'tab-plantel', cliente: 'tab-cliente' }[perfil()] || 'tab-operacao';
+    const inicial = (window.ARTEMIS_INSTANCIA === 'pedi'
+      ? { adm: 'tab-dashboard', supervisao: 'tab-plantel', operacional: 'tab-plantel',
+          veterinaria: 'tab-plantel' }
+      : { adm: 'tab-dashboard', supervisao: 'tab-operacao', operacional: 'tab-operacao',
+          falcoeiro: 'tab-operacao', veterinaria: 'tab-plantel', cliente: 'tab-cliente' }
+      )[perfil()] || 'tab-perfil';
     showTab(inicial);
     showToast('Sincronizando com a nuvem...');
     await carregarEmpresa();
     const p = perfil();
     const tarefas = [];
-    if (['adm', 'supervisao', 'operacional', 'falcoeiro'].includes(p)) tarefas.push(carregarClientes());
+    const silvestre = window.ARTEMIS_INSTANCIA === 'silvestre';
+    if (silvestre && ['adm', 'supervisao', 'operacional', 'falcoeiro'].includes(p)) tarefas.push(carregarClientes());
     if (['adm', 'supervisao', 'operacional', 'falcoeiro', 'veterinaria'].includes(p)) tarefas.push(carregarAves());
     if (['adm', 'falcoeiro', 'veterinaria'].includes(p)) {
       tarefas.push(carregarProntuarios(), carregarConsultas(), carregarProtocolosSaude(),
         carregarModelosDocumentos(), carregarSolicitacoes());
     }
-    if (['adm', 'supervisao', 'operacional', 'falcoeiro'].includes(p)) tarefas.push(carregarVisitas(), carregarAgenda());
+    if (silvestre && ['adm', 'supervisao', 'operacional', 'falcoeiro'].includes(p)) tarefas.push(carregarVisitas(), carregarAgenda());
     if (p === 'adm') {
-      tarefas.push(carregarPropostas(), carregarContratos(), carregarFinanceiro(),
-        carregarUsuarios());
+      if (silvestre) tarefas.push(carregarPropostas(), carregarContratos(), carregarFinanceiro());
+      tarefas.push(carregarUsuarios());
     }
-    if (['adm', 'supervisao'].includes(p)) {
+    if (silvestre && ['adm', 'supervisao'].includes(p)) {
       tarefas.push(carregarPDCA(), carregarEstoque(), carregarRetiradas(), carregarCompras());
     }
     await Promise.allSettled(tarefas);
@@ -2246,13 +2294,13 @@ function mudarQtdRetirada(delta){const sel=document.getElementById('ret_item_id'
     }
     await carregarNotificacoesGrupo();
     renderNotificacoes();
-    if (p === 'cliente') await carregarRelatorioCliente('diario');
+    if (window.ARTEMIS_INSTANCIA === 'silvestre' && perfil() === 'cliente') await carregarRelatorioCliente('diario');
   };
   injetarTudoGrupo();
 })();
 </script>
 
-<!-- Fase 1 PEDI: contexto, plantão e importador (mínimo funcional, sem redesign) -->
+<!-- PEDI: plantão e importador. Na Silvestre estas seções são removidas do documento. -->
 <div id="tab-plantao" class="content max-w-4xl mx-auto">
   <div class="bg-white dark:bg-zinc-900 p-8 rounded-3xl shadow-sm border border-zinc-200 dark:border-zinc-800 mb-8">
     <h3 class="text-xl font-bold mb-6">Passagem de Plantão — DVB</h3>
@@ -2278,24 +2326,12 @@ function mudarQtdRetirada(delta){const sel=document.getElementById('ret_item_id'
 <script>
 (function () {
   var usuario = function () {
-    try { return JSON.parse(localStorage.getItem('artemisuser') || 'null'); } catch (e) { return null; }
+    try { return JSON.parse(localStorage.getItem(chaveArtemis('user')) || 'null'); } catch (e) { return null; }
   };
   var esc = function (v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
-  };
-  window.trocarContextoPedi = async function (slug) {
-    var r = await fetch(API + '/contextos/trocar', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slug: slug }),
-    });
-    var j = await r.json();
-    if (!j.ok) { showToast(j.msg || 'Sem acesso a este contexto.', 'erro'); return; }
-    localStorage.setItem('artemistoken', j.token);
-    localStorage.setItem('artemisuser', JSON.stringify(j.usuario));
-    localStorage.removeItem('artemisdados');
-    location.reload();
   };
   window.carregarPlantaoPedi = async function () {
     var caixa = document.getElementById('lista-plantao');
@@ -2358,58 +2394,79 @@ function mudarQtdRetirada(delta){const sel=document.getElementById('ret_item_id'
     if (j.ok && typeof carregarAves === 'function') carregarAves();
   };
 
-  function aplicarContexto() {
-    var u = usuario();
-    if (!u || !u.contexto_slug) return;
-    var nav = document.getElementById('sidebar-menu');
-    if (!nav || document.getElementById('seletor-contexto')) return;
-    var pedi = u.contexto_slug === 'pedi';
-    if ((u.contextos || []).length > 1) {
-      var caixa = document.createElement('div');
-      caixa.className = 'px-6 py-3';
-      caixa.innerHTML = '<label class="text-xs font-bold text-zinc-400">Contexto</label>'
-        + '<select id="seletor-contexto" class="input-modern w-full p-3 rounded-xl mt-1" '
-        + 'onchange="trocarContextoPedi(this.value)">'
-        + u.contextos.map(function (c) {
-          return '<option value="' + esc(c.slug) + '"' + (c.slug === u.contexto_slug ? ' selected' : '')
-            + '>' + esc(c.nome) + '</option>';
-        }).join('') + '</select>';
-      nav.prepend(caixa);
+  // Identidade e poda do outro site, antes do login: as seções do outro
+  // lado saem do documento, não ficam só escondidas no menu.
+  function aplicarInstancia() {
+    var pedi = window.ARTEMIS_INSTANCIA === 'pedi';
+    document.title = 'Ártemis • ' + window.ARTEMIS_NOME;
+    var titulo = document.getElementById('login-titulo');
+    if (titulo) titulo.textContent = pedi ? 'ÁRTEMIS PEDI' : 'ÁRTEMIS';
+    var subtitulo = document.getElementById('login-subtitulo');
+    if (subtitulo) subtitulo.textContent = pedi
+      ? 'Parque Estadual Dois Irmãos' : 'Silvestre Ambiental — Manejo de Fauna';
+    var remover = function (id) {
+      var el = document.getElementById(id);
+      if (el) el.remove();
+    };
+    if (pedi) {
+      ['operacao', 'agenda', 'pdca', 'propostas', 'clientes', 'contratos',
+       'financeiro', 'estoque', 'cliente'].forEach(function (aba) {
+        remover('btn-tab-' + aba);
+        remover('tab-' + aba);
+      });
+      ['speed-dial', 'modal-editar-proposta', 'modal-editar-cliente',
+       'modal-editar-contrato', 'modal-editar-financeiro', 'modal-editar-agenda',
+       'modal-editar-pdca', 'modal-editar-estoque'].forEach(remover);
+      ['dash-kpi-receita', 'dash-kpi-areceber', 'dash-kpi-propostas',
+       'dash-kpi-contratos', 'dash-kpi-agenda'].forEach(function (id) {
+        var el = document.getElementById(id);
+        var card = el && el.closest('.card');
+        if (card) card.remove();
+      });
+    } else {
+      // Silvestre: plantão e importador do parque não existem aqui.
+      remover('tab-plantao');
+      remover('tab-importador');
+      remover('btn-tab-plantao');
+      remover('btn-tab-importador');
     }
     var plantel = document.getElementById('btn-tab-plantel');
     if (plantel) {
       var rotulo = plantel.querySelector('span');
       if (rotulo) rotulo.textContent = pedi ? 'Plantel / DVB' : 'Plantel de Aves';
-      if (pedi && ['adm', 'supervisao', 'operacional', 'veterinaria'].includes(u.perfil)) {
-        plantel.style.display = '';
-      }
-    }
-    if (pedi) {
-      // No PEDI, supervisao e veterinaria também cadastram animal.
-      if (['adm', 'supervisao', 'veterinaria'].includes(u.perfil)) {
-        document.getElementById('bloco-admin-ave')?.classList.remove('hidden', 'admin-only');
-      }
-      var item = function (id, tab, texto, aoAbrir) {
-        if (document.getElementById(id)) return;
-        var el = document.createElement('div');
-        el.id = id;
-        el.className = 'sidebar-link flex items-center gap-4 px-6 py-4 rounded-3xl cursor-pointer text-zinc-700 dark:text-zinc-300';
-        el.innerHTML = '<span class="font-medium menu-text">' + texto + '</span>';
-        el.onclick = function () { showTab(tab); if (aoAbrir) aoAbrir(); };
-        nav.appendChild(el);
-      };
-      item('btn-tab-plantao', 'tab-plantao', 'Plantão DVB', carregarPlantaoPedi);
-      if (u.perfil === 'adm') item('btn-tab-importador', 'tab-importador', 'Importador CSV');
-      // As seções novas precisam morar dentro do <main> para o layout valer.
-      var main = document.querySelector('main');
-      ['tab-plantao', 'tab-importador'].forEach(function (id) {
-        var sec = document.getElementById(id);
-        if (main && sec && sec.parentElement !== main) main.appendChild(sec);
-      });
     }
   }
-  setInterval(aplicarContexto, 800);
-  aplicarContexto();
+  aplicarInstancia();
+
+  // Menu do PEDI (plantão/importador) conforme o perfil logado. Sem
+  // seletor de contexto: este site é só o PEDI.
+  function aplicarMenuPedi() {
+    if (window.ARTEMIS_INSTANCIA !== 'pedi') return;
+    var u = usuario();
+    var nav = document.getElementById('sidebar-menu');
+    if (!u || !nav) return;
+    if (['adm', 'supervisao', 'veterinaria'].includes(u.perfil)) {
+      document.getElementById('bloco-admin-ave')?.classList.remove('hidden', 'admin-only');
+    }
+    var item = function (id, tab, texto, aoAbrir) {
+      if (document.getElementById(id)) return;
+      var el = document.createElement('div');
+      el.id = id;
+      el.className = 'sidebar-link flex items-center gap-4 px-6 py-4 rounded-3xl cursor-pointer text-zinc-700 dark:text-zinc-300';
+      el.innerHTML = '<span class="font-medium menu-text">' + texto + '</span>';
+      el.onclick = function () { showTab(tab); if (aoAbrir) aoAbrir(); };
+      nav.appendChild(el);
+    };
+    item('btn-tab-plantao', 'tab-plantao', 'Plantão DVB', carregarPlantaoPedi);
+    if (u.perfil === 'adm') item('btn-tab-importador', 'tab-importador', 'Importador CSV');
+    var main = document.querySelector('main');
+    ['tab-plantao', 'tab-importador'].forEach(function (id) {
+      var sec = document.getElementById(id);
+      if (main && sec && sec.parentElement !== main) main.appendChild(sec);
+    });
+  }
+  setInterval(aplicarMenuPedi, 800);
+  aplicarMenuPedi();
 })();
 </script>
 
