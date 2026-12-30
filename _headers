@@ -1,0 +1,53 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://artemis-pedi-backend.onrender.com https://brasilapi.com.br; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+/index.html
+  Cache-Control: no-cache, must-revalidate
+/config-instancia.js
+  Cache-Control: no-cache
+/manifest.json
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache, must-revalidate
+/vendor/*
+  Cache-Control: public, max-age=604800
+/design-artemis.css
+  Cache-Control: no-cache
+/design-artemis.js
+  Cache-Control: no-cache
+/design-pedi.css
+  Cache-Control: no-cache
+/design-pedi.js
+  Cache-Control: no-cache
+/conta.css
+  Cache-Control: no-cache
+/conta.js
+  Cache-Control: no-cache
+/preferencias.js
+  Cache-Control: no-cache
+/visualizador-pdf.js
+  Cache-Control: no-cache
+/registros.js
+  Cache-Control: no-cache
+/ficha-clinica.js
+  Cache-Control: no-cache
+/voluntarios.js
+  Cache-Control: no-cache
+/acessos-pedi.js
+  Cache-Control: no-cache
+/seguranca.js
+  Cache-Control: no-cache
+/icone-artemis.svg
+  Cache-Control: public, max-age=604800
+/login-pedi-ilustracao.svg
+  Cache-Control: no-cache
+/login-parque.js
+  Cache-Control: no-cache
+/marca-parque-pedi.png
+  Cache-Control: public, max-age=604800
+/marca-parque-pedi-icone.png
+  Cache-Control: public, max-age=604800

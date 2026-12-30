@@ -1,0 +1,70 @@
+<!-- Ilustração da tela de login do Ártemis PEDI (25/12/2026).
+     Arte provisória: cervo e verde do parque. Para trocar depois
+     (ilustração feita pelo parque ou criada), basta substituir ESTE
+     arquivo mantendo o nome login-pedi-ilustracao.svg. A tela usa
+     object-fit: cover, então arte em retrato (perto de 4:5) ou
+     paisagem preenche o painel sem distorcer. Sem recurso externo. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Cervo em traço dentro de círculo sobre colinas verdes do parque">
+  <defs>
+    <linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0e2a18"/>
+      <stop offset=".55" stop-color="#14532d"/>
+      <stop offset="1" stop-color="#1d6a38"/>
+    </linearGradient>
+    <radialGradient id="sol" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#f6e5c4" stop-opacity=".95"/>
+      <stop offset=".55" stop-color="#f6e5c4" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#f6e5c4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#ceu)"/>
+  <circle cx="560" cy="240" r="230" fill="url(#sol)"/>
+  <circle cx="560" cy="240" r="74" fill="#f6e5c4" opacity=".92"/>
+
+  <!-- Colinas em camadas -->
+  <path d="M0 620 C160 540 300 590 440 545 C580 500 700 555 800 520 L800 1000 L0 1000 Z" fill="#1a5c31" opacity=".75"/>
+  <path d="M0 720 C180 645 330 700 480 655 C620 615 720 665 800 635 L800 1000 L0 1000 Z" fill="#144a27" opacity=".9"/>
+  <path d="M0 845 C200 770 380 825 540 785 C660 755 740 795 800 775 L800 1000 L0 1000 Z" fill="#0d3319"/>
+
+  <!-- Árvores simples -->
+  <g fill="#0a2a14">
+    <path d="M96 700 l34-96 34 96 h-22 l26 62 h-76 l26-62 Z"/>
+    <rect x="124" y="758" width="12" height="42"/>
+    <path d="M640 660 l30-84 30 84 h-19 l23 54 h-68 l23-54 Z"/>
+    <rect x="664" y="710" width="11" height="38"/>
+    <path d="M716 742 l24-66 24 66 h-15 l18 42 h-54 l18-42 Z"/>
+    <rect x="735" y="780" width="9" height="30"/>
+    <path d="M40 800 l24-66 24 66 h-15 l18 42 h-54 l18-42 Z"/>
+    <rect x="59" y="838" width="9" height="30"/>
+  </g>
+  <g fill="#2d6a2e" opacity=".8">
+    <circle cx="180" cy="760" r="34"/><circle cx="218" cy="778" r="26"/>
+    <circle cx="596" cy="806" r="30"/><circle cx="630" cy="822" r="22"/>
+  </g>
+
+  <!-- Cervo em traço dentro de círculo, mesmo desenho do logo -->
+  <g transform="translate(150 120) scale(.98)" stroke="#f6e5c4" fill="#f6e5c4">
+    <circle cx="256" cy="256" r="218" fill="none" stroke-width="15"/>
+    <g fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M224 198 C210 160 190 132 160 112"/>
+      <path d="M206 156 C184 150 164 146 146 132"/>
+      <path d="M216 178 C194 182 174 176 158 160"/>
+      <path d="M288 198 C302 160 322 132 352 112"/>
+      <path d="M306 156 C328 150 348 146 366 132"/>
+      <path d="M296 178 C318 182 338 176 354 160"/>
+      <path d="M212 224 C178 196 146 194 126 222 C146 252 180 262 208 252"/>
+      <path d="M300 224 C334 196 366 194 386 222 C366 252 332 262 304 252"/>
+      <path d="M210 208 C232 184 280 184 302 208 C312 272 296 330 256 372 C216 330 200 272 210 208"/>
+      <path d="M228 330 Q256 348 284 330"/>
+    </g>
+    <circle cx="230" cy="272" r="8" stroke="none"/>
+    <circle cx="282" cy="272" r="8" stroke="none"/>
+  </g>
+
+  <!-- Pássaros -->
+  <g fill="none" stroke="#f6e5c4" stroke-width="5" stroke-linecap="round" opacity=".75">
+    <path d="M120 210 q16-14 32 0 q16-14 32 0"/>
+    <path d="M190 160 q12-11 24 0 q12-11 24 0"/>
+    <path d="M636 430 q12-11 24 0 q12-11 24 0"/>
+  </g>
+</svg>
