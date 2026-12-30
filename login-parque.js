@@ -100,3 +100,4 @@
   });
   esperaBotao.observe(formLogin, { childList: true });
 })();
+  var lembrar = document.querySelector('.login-lembrar');  if (lembrar) lembrar.hidden = false;if (window.ARTEMIS_INSTANCIA === 'parque') {  }if (window.ARTEMIS_INSTANCIA === 'parque') { var lembrar = document.querySelector('.login-lembrar'); if (lembrar) lembrar.hidden = false; }
